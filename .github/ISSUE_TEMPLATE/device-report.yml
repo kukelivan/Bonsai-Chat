@@ -1,0 +1,30 @@
+name: Device report / Отчёт об устройстве
+description: Report a startup, generation or compatibility problem / Проблема с запуском или генерацией
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Phone, SoC and Android version / Телефон, SoC и версия Android
+      placeholder: Motorola Edge 70 Max, SM8845, Android 17
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: App version and build source / Версия приложения и источник сборки
+      placeholder: v1.10, public runtime b12774
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected and actual result / Шаги, ожидаемый и фактический результат
+      description: Include the GGUF filename, projector if used, context size and KV cache format. / Укажите имя GGUF, проектор при наличии, окно и формат KV-кеша.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log excerpt / Фрагмент журнала
+      description: Open Логи → Копировать. Remove prompts, private paths and network addresses before posting. / Перед отправкой удалите запросы, личные пути и сетевые адреса.
+      render: text

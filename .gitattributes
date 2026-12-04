@@ -1,0 +1,2 @@
+# Preserve third-party license bytes verbatim.
+licenses/** -whitespace
