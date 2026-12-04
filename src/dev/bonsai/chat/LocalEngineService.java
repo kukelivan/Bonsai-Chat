@@ -85,6 +85,9 @@ public final class LocalEngineService extends Service {
                 String[] settings = {
                         "ADSP_LIBRARY_PATH", dsp.getAbsolutePath(),
                         "GGML_HEXAGON_LIBHTP_DIR", dsp.getAbsolutePath(),
+                        "BONSAI_DEPTH_GROUPS", Integer.toString(options.getInt("depthGroups", 0)),
+                        "BONSAI_DEPTH_SKIP_FFN", Integer.toString(options.getInt("depthSkipFfn", 0)),
+                        "BONSAI_FFN_QUARTERS", Integer.toString(options.getInt("ffnMode", 0)),
                         "GGML_HEXAGON_MM_SELECT", "2", "GGML_HEXAGON_NHVX", "6",
                         "LLAMA_API_KEY", options.getString("key")
                 };

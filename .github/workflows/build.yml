@@ -27,7 +27,7 @@ jobs:
       - name: Install Android build inputs
         run: |
           (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
-          sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'ndk;30.0.16248370'
+          sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'ndk;30.0.16248370' 'cmake;3.22.1'
       - name: Build unsigned public APK
         run: env -u ANDROID_NDK_ROOT ./build-apk.sh
       - name: Verify the public APK

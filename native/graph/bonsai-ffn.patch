@@ -1,0 +1,96 @@
+--- a/src/models/qwen35.cpp
++++ b/src/models/qwen35.cpp
+@@ -1,4 +1,7 @@
+ #include "models.h"
++
++#include <cstdlib>
++#include <cstring>
+ #include "llama-memory-recurrent.h"
+
+ void llama_model_qwen35::load_arch_hparams(llama_model_loader & ml) {
+@@ -159,9 +162,41 @@
+     ggml_tensor * inp_pos     = build_inp_pos();
+     ggml_tensor * inp_out_ids = build_inp_out_ids();
+
++    int reduced_quarters = 0;
++    uint16_t active_groups = 0xffff;
++    int depth_skip_ffn = 0;
++    if (n_layer == 64 && n_embd == 5120 && hparams.n_ff() == 17408 &&
++            !model.hdmd.rot.empty() && model.layers.front().ffn_up && model.layers.front().ffn_up->type == GGML_TYPE_Q2_0) {
++        const char * depth = std::getenv("BONSAI_DEPTH_GROUPS");
++        if (depth && (std::strcmp(depth, "8") == 0 || std::strcmp(depth, "6") == 0 ||
++                      std::strcmp(depth, "4") == 0 || std::strcmp(depth, "3") == 0)) {
++            const int count = depth[0] - '0';
++            if (count == 3 && n_tokens == 1) {
++                const char * skip = std::getenv("BONSAI_DEPTH_SKIP_FFN");
++                if (skip && (std::strcmp(skip, "4") == 0 || std::strcmp(skip, "8") == 0)) {
++                    depth_skip_ffn = skip[0] - '0';
++                }
++            }
++            active_groups = 0;
++            // Each group contains three recurrent blocks and one full-attention block.
++            for (int i = 0; i < count; ++i) {
++                active_groups |= 1u << (i * 15 / (count - 1));
++            }
++        } else if (n_tokens == 1) {
++            const char * mode = std::getenv("BONSAI_FFN_QUARTERS");
++            if (mode && mode[0] >= '1' && mode[0] <= '3' && mode[1] == '\0') {
++                reduced_quarters = mode[0] - '0';
++            }
++        }
++    }
++
+     // MTP/NextN layers are loaded as extra decoder blocks but not executed in the main pass.
+     for (int il = 0; il < n_layer; ++il) {
+         res->t_layer_inp[il] = inpL;
++        // The same subset is active for every prompt, decode step and cache reuse in this session.
++        if (active_groups != 0xffff && (active_groups & (1u << (il / 4))) == 0) {
++            continue;
++        }
+
+         ggml_tensor * inpSA = inpL;
+
+@@ -188,20 +223,29 @@
+         cur = ggml_add(ctx0, cur, inpSA);
+         cb(cur, "attn_residual", il);
+
+-        // Save the tensor before post-attention norm for residual connection
+-        ggml_tensor * ffn_residual = cur;
+-
+-        // Post-attention norm
+-        ggml_tensor * attn_post_norm = build_norm(cur, model.layers[il].attn_post_norm, nullptr, LLM_NORM_RMS, il);
+-        cb(attn_post_norm, "attn_post_norm", il);
+-
+-        // Dense FFN layer - without residual connection
+-        cur = build_layer_ffn(attn_post_norm, il);
+-        cb(cur, "ffn_out", il);
+-
+-        // Residual connection for FFN - add to the tensor from before post_attention_layernorm
+-        cur = ggml_add(ctx0, cur, ffn_residual);
+-        cb(cur, "post_ffn", il);
++        // Rotate the mask across groups of four so it covers both attention types.
++        const bool middle = il >= 8 && il < 56;
++        const bool skip_ffn = reduced_quarters && middle && ((il % 4 + (il - 8) / 4) % 4 < reduced_quarters);
++        // With three groups the active layer ranges are 0..3, 28..31 and 60..63.
++        // Keep all recurrent and attention updates for both optional decode variants.
++        const bool skip_depth_ffn = (depth_skip_ffn == 4 && il >= 28 && il <= 31) ||
++                (depth_skip_ffn == 8 && il != 0 && il != 28 && il != 31 && il != 63);
++        if (!skip_ffn && !skip_depth_ffn) {
++            // Save the tensor before post-attention norm for residual connection
++            ggml_tensor * ffn_residual = cur;
++
++            // Post-attention norm
++            ggml_tensor * attn_post_norm = build_norm(cur, model.layers[il].attn_post_norm, nullptr, LLM_NORM_RMS, il);
++            cb(attn_post_norm, "attn_post_norm", il);
++
++            // Dense FFN layer - without residual connection
++            cur = build_layer_ffn(attn_post_norm, il);
++            cb(cur, "ffn_out", il);
++
++            // Residual connection for FFN - add to the tensor from before post_attention_layernorm
++            cur = ggml_add(ctx0, cur, ffn_residual);
++            cb(cur, "post_ffn", il);
++        }
+
+         cur = build_cvec(cur, il);
+         cb(cur, "l_out", il);

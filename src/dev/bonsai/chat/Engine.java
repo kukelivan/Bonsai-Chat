@@ -32,6 +32,7 @@ final class Engine {
     private Runnable onModelLost;
     private int port;
     private volatile boolean vision;
+    private volatile ComputeMode activeComputeMode = ComputeMode.FULL;
     private volatile int activeWindow = ContextWindow.DEFAULT;
     private volatile boolean activeLowMemory;
     private volatile boolean apiReady;
@@ -87,6 +88,10 @@ final class Engine {
         return activeWindow;
     }
 
+    boolean computeModePending() {
+        return !hasVision() && activeComputeMode != ComputeMode.selected(context);
+    }
+
     boolean activeLowMemory() {
         return activeLowMemory;
     }
@@ -129,6 +134,10 @@ final class Engine {
             if (projector != null) settings.putString("projector", projector.toString());
             settings.putInt("window", window);
             settings.putBoolean("lowMemory", lowMemory);
+            ComputeMode speedMode = projector == null ? ComputeMode.selected(context) : ComputeMode.FULL;
+            settings.putInt("ffnMode", speedMode.ffnQuarters);
+            settings.putInt("depthSkipFfn", speedMode.depthSkipFfn);
+            settings.putInt("depthGroups", speedMode.depthGroups);
             settings.putInt("port", port);
             settings.putString("key", key);
             Message request = Message.obtain(null, LocalEngineService.START);
@@ -151,10 +160,12 @@ final class Engine {
                             throw new IllegalStateException("Движок не подтвердил режим изображений.");
                         }
                         activeWindow = window;
+                        activeComputeMode = speedMode;
                         activeLowMemory = lowMemory;
                         apiReady = true;
                         vision = projector != null;
-                        log.event("Hexagon HTP0 готов · окно " + window + " · KV " + ContextWindow.cacheType(lowMemory));
+                        log.event("Hexagon HTP0 готов · окно " + window + " · KV " + ContextWindow.cacheType(lowMemory)
+                                + " · " + speedMode);
                         return;
                     }
                 } catch (IOException ignored) {

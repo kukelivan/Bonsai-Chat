@@ -12,7 +12,7 @@ On a **Motorola Edge 70 Max (SM8845, Android 17)**, an earlier 1.9 build with an
 
 ## First conversation
 
-1. **Install a signed APK.** For a published release, look for `Bonsai-Chat-1.10.apk` under **Releases**. Until the first release is published, build and sign it locally. Android requires the same signing key for an in-place update. Uninstalling an older copy erases its chat history. [Build, sign and install](docs/BUILD.en.md)
+1. **Install the signed APK** over your previous version to keep your chats and selected files. [Download Bonsai Chat 1.11 for Android](https://github.com/kukelivan/Bonsai-Chat/releases/download/v1.11/Bonsai-Chat-1.11.apk) · [Build and sign](docs/BUILD.en.md)
 2. Open **Файлы → Основной GGUF** (Files → Main GGUF). Tap **Выбрать файл на телефоне** to pick an existing file. To download it, choose **Скачать с Hugging Face → Официальный файл Bonsai 2.5 → Скачать**. Once finished, tap **Использовать** (Use). **Показать загрузку Hugging Face** reopens the download status.
 3. Keep the **24,576-token** default and tap **Загрузить** (Load). When **Hexagon · обычный режим** appears, send your first message. **Выгрузить** (Unload) releases engine memory and leaves the GGUF on the phone.
 4. **For photos**, unload the model, open **Файлы → Проектор изображений** and select the projector. Load the model, tap **+** beside the message field and ask about the photo. The first image request restarts the engine with the projector attached.
@@ -26,6 +26,7 @@ The downloader saves files in **Downloads/Bonsai-HF**. Some Android document pro
 
 ## Using the chat
 
+- **Speed.** Open **Окно → Настроить → Вычисления Bonsai при генерации**. Full compute is the default. Text chat can skip 12, 24 or 36 FFNs, use 32, 24, 16 or 12 blocks, or skip additional FFNs at depth 12. Unload and reload the model after changing the setting. Approximate modes can substantially reduce answer quality. Image sessions use full compute.
 - **Responses.** Expand or collapse reasoning, copy a whole reply or a code block, and see the token count, elapsed time and generation speed below a reply. The chat follows streaming output while you are at the bottom.
 - **History and tools.** **Чаты** (Chats) stores conversations on the device. Under **Функции** (Tools), enable the calculator, unit converter, local date and time, text statistics, battery status or chat search individually.
 - **Memory.** Tap **Окно … · Настроить** (Context settings). F16 offers windows from 24,576 to 65,536. **Экономия памяти** (Memory saver) switches the KV cache to Q8_0 and adds 81,920, 98,304 and 114,688. Unload and reload to apply a window or cache change. Presets above 65,536 still need on-device verification.
@@ -53,11 +54,11 @@ On Linux x86_64, install JDK 17, Android SDK Platform 34, Build Tools 34.0.0 and
 
 ```bash
 export ANDROID_SDK_ROOT=/path/to/android-sdk
-sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'ndk;30.0.16248370'
+sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'ndk;30.0.16248370' 'cmake;3.22.1'
 ./build-apk.sh
 ```
 
-The output is `dist/Bonsai-Chat-1.10-unsigned.apk`. The script downloads the official b12774 runtime and checks its SHA-256. Model weights are a separate download. [Build and signing guide](docs/BUILD.en.md) · [App source](src/dev/bonsai/chat/) · [JNI wrapper](native/runner.cpp)
+The output is `dist/Bonsai-Chat-1.11-unsigned.apk`. The script verifies the pinned b12774 inputs and builds the graph library with the Bonsai patch. Model weights are a separate download. [Build and signing guide](docs/BUILD.en.md) · [App source](src/dev/bonsai/chat/) · [JNI wrapper](native/runner.cpp)
 
 ## License
 

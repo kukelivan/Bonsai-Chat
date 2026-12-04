@@ -992,6 +992,22 @@ public final class ChatActivity extends Activity {
             updateContextSizes(sizes, window, lowMemory);
         });
 
+        android.widget.Spinner speed = new android.widget.Spinner(this);
+        ComputeMode originalMode = ComputeMode.selected(this);
+        if (BuildProfile.SPEED_MODES) {
+            speed.setId(View.generateViewId());
+            TextView speedLabel = label("Вычисления Bonsai при генерации", 14, SOFT);
+            speedLabel.setLabelFor(speed.getId());
+            form.addView(speedLabel);
+            android.widget.ArrayAdapter<ComputeMode> modes = new android.widget.ArrayAdapter<>(this,
+                    android.R.layout.simple_spinner_item, ComputeMode.values());
+            modes.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            speed.setAdapter(modes);
+            speed.setSelection(originalMode.ordinal());
+            form.addView(speed, new LinearLayout.LayoutParams(-1, dp(48)));
+            form.addView(label("Для текстового чата с Bonsai 2.5 27B Q2_0. Пропуск слоёв или FFN ускоряет вычисления и может заметно ухудшить ответы. Для изображений используется полный расчёт.", 13, SOFT));
+        }
+
         android.widget.Switch compression = new android.widget.Switch(this);
         compression.setText("Автосжатие истории");
         compression.setChecked(originalCompress);
@@ -1017,6 +1033,11 @@ public final class ChatActivity extends Activity {
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Сохранить", (dialog, which) -> {
                     if (switching || generating || decodingImage || closing) return;
+                    ComputeMode newMode = BuildProfile.SPEED_MODES ? (ComputeMode) speed.getSelectedItem() : originalMode;
+                    if (newMode != originalMode) {
+                        newMode.save(this);
+                        engine.diagnostics().event("Вычисления Bonsai · " + newMode);
+                    }
                     boolean lowMemory = memory.isChecked();
                     boolean compress = compression.isChecked();
                     ContextWindow.select(this, sizes.getSelectedItemPosition(), lowMemory, compress);
@@ -1027,10 +1048,10 @@ public final class ChatActivity extends Activity {
                         if (keepRunning) requestBackgroundNotification();
                     }
                     int window = ContextWindow.selected(this);
-                    if (window != original || lowMemory != originalLowMemory || compress != originalCompress) {
+                    if (window != original || lowMemory != originalLowMemory || compress != originalCompress || newMode != originalMode) {
                         engine.diagnostics().event("Контекст " + window + " · KV " + ContextWindow.cacheType(lowMemory));
                         boolean pending = ready && (window != engine.activeWindow()
-                                || lowMemory != engine.activeLowMemory());
+                                || lowMemory != engine.activeLowMemory() || engine.computeModePending());
                         Toast.makeText(this, pending ? "Выгрузите и загрузите модель, чтобы применить настройки."
                                 : "Настройки сохранены.", Toast.LENGTH_LONG).show();
                     }
@@ -1052,7 +1073,7 @@ public final class ChatActivity extends Activity {
         int window = ready ? engine.activeWindow() : selected;
         boolean selectedLowMemory = ContextWindow.lowMemory(this);
         boolean lowMemory = ready ? engine.activeLowMemory() : selectedLowMemory;
-        boolean pending = selected != window || selectedLowMemory != lowMemory;
+        boolean pending = selected != window || selectedLowMemory != lowMemory || (ready && engine.computeModePending());
         boolean compress = ContextWindow.compress(this);
         String display = "Окно " + ContextWindow.label(window) + (lowMemory ? " · Q8_0" : "")
                 + (compress ? " · Автосжатие" : "")

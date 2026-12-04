@@ -1,5 +1,7 @@
 # Native runtime
 
-- `./scripts/fetch-runtime.sh` (from the project root) downloads the official Android arm64 Snapdragon asset from [llama.cpp b12774](https://github.com/ggml-org/llama.cpp/releases/tag/b12774). The archive and each selected library are SHA-256 checked. The public APK packages the Hexagon v81 DSP module only, not the SDK, firmware or other DSP generations.
-- The author's separate distribution folder may contain `runtime/local/`. This is a private copy of the exact native libraries used in earlier Motorola measurements. `./build-apk.sh --local-runtime` uses that copy, emits a distinguishable `-local-unsigned.apk`, and does not fall back silently. The local profile is ignored by Git and is not part of the public release.
-- The official and experimental binaries are **not identical**. See [Snapdragon build info](https://github.com/ggml-org/llama.cpp/blob/b12774/docs/backend/snapdragon/README.md) for rebuilding an upstream runtime from source. Rebuilding the experimental binaries bit for bit is not claimed.
+The standard build uses the Android ARM64 Snapdragon runtime from llama.cpp b12774. It downloads the official binary archive and verifies the archive and its eleven selected libraries. Ten libraries, including Hexagon v81, go into the APK directly. [Upstream release](https://github.com/ggml-org/llama.cpp/releases/tag/b12774) · [Input hashes](upstream.sha256)
+
+The build extracts the pinned source archive, applies the Bonsai graph patch, and compiles `libllama.so` against the same GGML libraries. Both packaging and APK verification check its SHA-256 alongside the ten upstream libraries. [Graph patch](../native/graph/bonsai-ffn.patch) · [Builder](../scripts/build-graph.sh) · [Public APK library hashes](public.sha256)
+
+The optional `--local-runtime` profile consumes an existing `runtime/local/` directory and its historical manifest. This profile hides the compute-mode selector. [Build instructions](../docs/BUILD.en.md)

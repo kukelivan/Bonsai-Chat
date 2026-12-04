@@ -44,13 +44,27 @@ trap 'rm -rf -- "$out"' EXIT
 assets="$out/assets"
 native="$out/package/lib/arm64-v8a"
 mkdir -p "$native" "$assets/licenses" "$out/classes" "$out/dex"
+speed_modes=false
+if [[ "$profile" == upstream ]]; then
+    "$project/scripts/build-graph.sh" "$out/graph"
+    manifest="$project/runtime/public.sha256"
+    speed_modes=true
+fi
+printf 'package dev.bonsai.chat; final class BuildProfile { static final boolean SPEED_MODES = %s; }\n' \
+    "$speed_modes" > "$out/BuildProfile.java"
+
 cp "$project/LICENSE" "$assets/licenses/Bonsai-Chat-MIT.txt"
 cp "$project/THIRD_PARTY_NOTICES.md" "$assets/licenses/"
 cp "$project/licenses/"* "$assets/licenses/"
 while read -r hash file; do
+    source_lib="$runtime/$file"
+    if [[ "$speed_modes" == true && "$file" == libllama.so ]]; then
+        source_lib="$out/graph/native/llama/libllama.so"
+    fi
+    printf '%s  %s\n' "$hash" "$source_lib" | sha256sum --check --status
     case "$file" in
-        libggml-htp-v81.so) install -m 0644 "$runtime/$file" "$assets/$file" ;;
-        *.so) install -m 0644 "$runtime/$file" "$native/$file" ;;
+        libggml-htp-v81.so) install -m 0644 "$source_lib" "$assets/$file" ;;
+        *.so) install -m 0644 "$source_lib" "$native/$file" ;;
     esac
 done < "$manifest"
 "$compiler" -std=c++17 -O2 -shared -fPIC -static-libstdc++ \
@@ -62,7 +76,7 @@ while read -r hash file; do
 done < "$project/vendor/SHA256SUMS"
 markdown_cp=$(IFS=:; echo "${markdown[*]}")
 "$javac" -encoding UTF-8 --release 8 -cp "$android_jar:$markdown_cp" \
-    -d "$out/classes" "$project"/src/dev/bonsai/chat/*.java
+    -d "$out/classes" "$project"/src/dev/bonsai/chat/*.java "$out/BuildProfile.java"
 "$tools/d8" --min-api "$min_api" --lib "$android_jar" --output "$out/dex" \
     "$out"/classes/dev/bonsai/chat/*.class "${markdown[@]}"
 "$tools/aapt2" compile --dir "$project/res" -o "$out/resources.zip"

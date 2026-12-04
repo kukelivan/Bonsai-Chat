@@ -2,7 +2,7 @@
 
 [Русский](BUILD.md) · [Bonsai Chat](../README.en.md)
 
-The build runs on Linux x86_64 using Bash, JDK 17, Android SDK command-line tools, GNU coreutils, curl, tar, zip and unzip. It compiles Java and the JNI wrapper directly. Gradle and the Qualcomm SDK are unnecessary for this build.
+The build runs on Linux x86_64 using Bash, JDK 17, Android SDK command-line tools, GNU coreutils, curl, tar, patch, zip and unzip. It compiles Java and the JNI wrapper directly. Gradle and the Qualcomm SDK are unnecessary for this build.
 
 ## Build the public APK
 
@@ -12,12 +12,12 @@ Set the two paths to your installations. Make sure `sdkmanager` from the Android
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_SDK_ROOT=/path/to/android-sdk
 sdkmanager --licenses
-sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'ndk;30.0.16248370'
+sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' 'ndk;30.0.16248370' 'cmake;3.22.1'
 ./build-apk.sh
-./scripts/verify-apk.sh dist/Bonsai-Chat-1.10-unsigned.apk
+./scripts/verify-apk.sh dist/Bonsai-Chat-1.11-unsigned.apk
 ```
 
-The output is an unsigned APK and its SHA-256 in `dist/`. The builder fetches the pinned Android Snapdragon release, verifies the archive and each selected library, and caches the libraries in `runtime/upstream/`. Set `BONSAI_RUNTIME_ARCHIVE` to an absolute path to the original archive for an offline build with the toolchain already installed. An explicit `ANDROID_NDK_ROOT` must point to the pinned NDK version. [Android SDK Manager](https://developer.android.com/tools/sdkmanager) · [llama.cpp b12774](https://github.com/ggml-org/llama.cpp/releases/tag/b12774) · [Runtime profiles](../runtime/README.md)
+The output is an unsigned APK and its SHA-256 in `dist/`. The builder verifies the b12774 Snapdragon release, reuses ten of its libraries and compiles the patched `libllama.so` using SDK CMake 3.22.1 and NDK 30.0.16248370. For offline builds, set `BONSAI_RUNTIME_ARCHIVE` to the official binary archive and `BONSAI_LLAMA_SOURCE_ARCHIVE` to the b12774 source archive. Set `CMAKE_BUILD_PARALLEL_LEVEL` to change the default of four build jobs. [Android SDK Manager](https://developer.android.com/tools/sdkmanager) · [llama.cpp b12774](https://github.com/ggml-org/llama.cpp/releases/tag/b12774) · [Runtime profiles](../runtime/README.md)
 
 ## Sign and install
 
@@ -27,14 +27,14 @@ Use the same private key for every release of this app. If you already distribut
 keytool -genkeypair -v -keystore /private/path/bonsai-release.jks -alias bonsai -keyalg RSA -keysize 3072 -validity 10000
 export BONSAI_KEYSTORE=/private/path/bonsai-release.jks
 export BONSAI_KEY_ALIAS=bonsai
-./scripts/sign-apk.sh dist/Bonsai-Chat-1.10-unsigned.apk
-(cd dist && sha256sum --check Bonsai-Chat-1.10.apk.sha256)
+./scripts/sign-apk.sh dist/Bonsai-Chat-1.11-unsigned.apk
+(cd dist && sha256sum --check Bonsai-Chat-1.11.apk.sha256)
 ```
 
-The signing tool prompts for passwords, verifies the signature and produces `dist/Bonsai-Chat-1.10.apk`. Transfer this signed APK to the phone and open it. With USB debugging enabled and Android Platform Tools installed, you can install it from a terminal.
+The signing tool prompts for passwords, verifies the signature and produces `dist/Bonsai-Chat-1.11.apk`. Transfer this signed APK to the phone and open it. With USB debugging enabled and Android Platform Tools installed, you can install it from a terminal.
 
 ```bash
-adb install -r dist/Bonsai-Chat-1.10.apk
+adb install -r dist/Bonsai-Chat-1.11.apk
 ```
 
 Android will reject an update if its signature differs from the installed package (`dev.bonsai.chat.noroot`). Uninstalling the previous app deletes its private chat history. [Android APK signing](https://developer.android.com/tools/apksigner)

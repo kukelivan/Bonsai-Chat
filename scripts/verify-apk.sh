@@ -12,7 +12,7 @@ fi
 apk=$1
 tools="$sdk/build-tools/34.0.0"
 manifest="$project/AndroidManifest.xml"
-runtime="$project/runtime/upstream.sha256"
+runtime="$project/runtime/public.sha256"
 unzip -tq "$apk"
 "$tools/zipalign" -c -p 4 "$apk"
 badging=$("$tools/aapt2" dump badging "$apk")
