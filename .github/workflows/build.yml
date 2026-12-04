@@ -22,6 +22,8 @@ jobs:
           classes=$(mktemp -d)
           javac -encoding UTF-8 -d "$classes" src/dev/bonsai/chat/DiagnosticLog.java tests/dev/bonsai/chat/DiagnosticLogTest.java
           java -cp "$classes" dev.bonsai.chat.DiagnosticLogTest
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
       - name: Install Android build inputs
         run: |
           (set +o pipefail; yes | sdkmanager --licenses >/dev/null)
